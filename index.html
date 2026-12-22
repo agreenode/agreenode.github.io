@@ -1,13 +1,984 @@
-<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>贪吃蛇</title>
-<style>body{margin:0;background:#111;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}canvas{background:#1a1a1a;border:2px solid #333;border-radius:8px;max-width:92vw;height:auto}button{padding:8px 20px;font-size:16px;border:0;border-radius:6px;background:#4caf50;color:#fff;cursor:pointer}</style></head>
-<body><h1>🐍 贪吃蛇</h1><div>分数：<span id="s">0</span></div><canvas id="c" width="400" height="400"></canvas><button onclick="reset()">重新开始</button><p>方向键 / WASD / 滑动控制</p>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Verdant — 花园贪吃蛇</title>
+<meta name="description" content="A serene, elegant garden snake game. 在花园里漫游，收集果实与花朵。">
+<style>
+/* ============================================================
+   VERDANT · Garden Snake
+   Elegant / premium / natural aesthetic
+   Soft gradients · glassmorphism · refined typography
+   ============================================================ */
+:root{
+  --bg1:#eef5e9; --bg2:#dcebd8; --bg3:#f7f1df;
+  --ink:#2e4034; --ink-soft:#5b7263; --ink-faint:#8aa393;
+  --accent:#5f9468; --accent-deep:#3f7050; --accent-soft:#a8c9a9;
+  --gold:#c9a35c; --rose:#d98a94; --berry:#8e6bb8; --sky:#7fb3b0;
+  --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.72);
+  --glass-border:rgba(255,255,255,.75);
+  --shadow:0 24px 60px rgba(62,94,72,.18), 0 4px 16px rgba(62,94,72,.10);
+  --shadow-sm:0 8px 24px rgba(62,94,72,.14);
+  --board1:#f4f8ec; --board2:#e6f0dc; --grid:rgba(95,148,104,.10);
+  --snake1:#7fb98a; --snake2:#4a7d5c; --snake-head:#38604a;
+  --radius:26px;
+  --font-display:"Playfair Display","Songti SC","STSong","Noto Serif SC",Georgia,serif;
+  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+body[data-theme="sakura"]{
+  --bg1:#fdf0f2; --bg2:#f9dde4; --bg3:#fff6ec;
+  --ink:#4a3238; --ink-soft:#7d5a62; --ink-faint:#b08d94;
+  --accent:#d98a94; --accent-deep:#b45f6e; --accent-soft:#efc3cb;
+  --board1:#fff7f8; --board2:#fbe9ec; --grid:rgba(217,138,148,.12);
+  --snake1:#e8a7b0; --snake2:#c4768a; --snake-head:#a5576e;
+  --shadow:0 24px 60px rgba(160,90,105,.18), 0 4px 16px rgba(160,90,105,.10);
+}
+body[data-theme="mist"]{
+  --bg1:#e9f0f2; --bg2:#d5e4e8; --bg3:#eef3ee;
+  --ink:#2c3e44; --ink-soft:#58707a; --ink-faint:#8ba3ac;
+  --accent:#6d9aa8; --accent-deep:#4a7484; --accent-soft:#aecdd6;
+  --board1:#f2f7f7; --board2:#e2edee; --grid:rgba(109,154,168,.12);
+  --snake1:#8fb8c2; --snake2:#5d8a98; --snake-head:#456e7c;
+  --shadow:0 24px 60px rgba(70,110,125,.18), 0 4px 16px rgba(70,110,125,.10);
+}
+body[data-theme="dusk"]{
+  --bg1:#f3ead9; --bg2:#e8d9bd; --bg3:#f9f0e2;
+  --ink:#453a28; --ink-soft:#75644a; --ink-faint:#a89478;
+  --accent:#b08d4f; --accent-deep:#8a6d38; --accent-soft:#d9c08d;
+  --board1:#faf4e6; --board2:#f1e5cb; --grid:rgba(176,141,79,.13);
+  --snake1:#c2a468; --snake2:#9a7f47; --snake-head:#7a6334;
+  --shadow:0 24px 60px rgba(140,110,60,.20), 0 4px 16px rgba(140,110,60,.10);
+}
+body[data-theme="lavender"]{
+  --bg1:#f0ecf8; --bg2:#ded4f0; --bg3:#f8f0f4;
+  --ink:#3a3350; --ink-soft:#665d85; --ink-faint:#9a92b8;
+  --accent:#8e7cc0; --accent-deep:#6b589e; --accent-soft:#c2b4e2;
+  --board1:#f7f4fc; --board2:#ebe4f7; --grid:rgba(142,124,192,.12);
+  --snake1:#a996d4; --snake2:#7d68b0; --snake-head:#5f4d8c;
+  --shadow:0 24px 60px rgba(105,85,160,.18), 0 4px 16px rgba(105,85,160,.10);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  font-family:var(--font-ui); color:var(--ink);
+  background:linear-gradient(150deg,var(--bg1) 0%,var(--bg2) 48%,var(--bg3) 100%);
+  background-attachment:fixed; overflow-x:hidden;
+  transition:background .8s ease,color .5s ease;
+}
+#ambient{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.orb{position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:0;opacity:.55;animation:drift 22s ease-in-out infinite alternate}
+.orb.a{width:420px;height:420px;left:-120px;top:-120px;background:radial-gradient(circle,var(--accent-soft),transparent 70%)}
+.orb.b{width:360px;height:360px;right:-100px;bottom:-80px;background:radial-gradient(circle,#f2ddae,transparent 70%);animation-delay:-8s}
+.orb.c{width:260px;height:260px;right:18%;top:-90px;background:radial-gradient(circle,#f4cdd4,transparent 70%);animation-delay:-14s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(50px,36px) scale(1.12)}}
+.wrap{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:28px 18px 48px}
+header{text-align:center;margin-bottom:20px;animation:rise .9s cubic-bezier(.2,.8,.25,1) both}
+.eyebrow{letter-spacing:.42em;text-transform:uppercase;font-size:11px;color:var(--ink-faint);font-weight:600}
+h1{font-family:var(--font-display);font-weight:600;font-size:clamp(38px,7vw,64px);line-height:1.05;margin:8px 0 4px;letter-spacing:.01em}
+h1 .thin{font-style:italic;font-weight:400;color:var(--accent-deep)}
+.tagline{color:var(--ink-soft);font-size:15px;margin:0}
+.rule{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px auto 0;color:var(--accent)}
+.rule::before,.rule::after{content:"";height:1px;width:72px;background:linear-gradient(90deg,transparent,var(--accent-soft))}
+.rule::after{background:linear-gradient(90deg,var(--accent-soft),transparent)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:18px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{order:2}}
+.panel{
+  background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);
+  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
+  box-shadow:var(--shadow-sm);padding:20px;animation:rise .9s cubic-bezier(.2,.8,.25,1) both;
+}
+.panel h3{font-family:var(--font-display);font-size:17px;font-weight:600;margin:0 0 14px;letter-spacing:.02em}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px dashed rgba(120,150,130,.25)}
+.stat:last-child{border-bottom:none}
+.stat .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.stat .v{font-family:var(--font-display);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:13px;color:var(--ink-soft)}
+.meter{height:6px;border-radius:99px;background:rgba(120,150,130,.18);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent-soft),var(--accent));transition:width .5s cubic-bezier(.2,.8,.25,1)}
+.combo{margin-top:14px;text-align:center;padding:12px;border-radius:16px;background:rgba(255,255,255,.45);border:1px solid var(--glass-border);transition:transform .25s ease,opacity .3s ease;opacity:.45}
+.combo.on{opacity:1;transform:scale(1.03)}
+.combo .n{font-family:var(--font-display);font-size:30px;font-weight:700;color:var(--accent-deep);line-height:1}
+.combo .t{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft);margin-top:4px}
+.effect{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.4);margin-bottom:8px;font-size:13px;animation:rise .4s ease both}
+.effect .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.effect .left{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:12px}
+.legend{list-style:none;margin:0;padding:0;font-size:13.5px;color:var(--ink-soft)}
+.legend li{display:flex;align-items:center;gap:11px;padding:7px 0}
+.legend .ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,.6);border:1px solid var(--glass-border);flex:none}
+.legend b{color:var(--ink);font-weight:600}
+.legend .pts{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:12.5px}
+.board-shell{position:relative;animation:rise .9s .08s cubic-bezier(.2,.8,.25,1) both}
+.board-frame{
+  position:relative;border-radius:32px;padding:14px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  backdrop-filter:blur(20px) saturate(1.35);-webkit-backdrop-filter:blur(20px) saturate(1.35);
+  box-shadow:var(--shadow);
+}
+canvas#game{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:22px;touch-action:none;cursor:pointer}
+.overlay{
+  position:absolute;inset:14px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:28px;gap:10px;
+  background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,255,255,.34));
+  backdrop-filter:blur(10px) saturate(1.2);-webkit-backdrop-filter:blur(10px) saturate(1.2);
+  transition:opacity .45s ease,visibility .45s;z-index:3;
+}
+.overlay.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.overlay .leaf{font-size:40px;animation:sway 3.2s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+.overlay h2{font-family:var(--font-display);font-size:clamp(28px,5vw,42px);font-weight:600;margin:0}
+.overlay p{margin:0;color:var(--ink-soft);max-width:380px;line-height:1.65;font-size:14.5px}
+.overlay .big-score{font-family:var(--font-display);font-size:64px;font-weight:700;line-height:1;color:var(--accent-deep)}
+.overlay .new-best{display:inline-block;padding:5px 14px;border-radius:99px;background:linear-gradient(90deg,#e8cf96,#d9b96e);color:#5c4718;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.btn{
+  appearance:none;border:none;cursor:pointer;font-family:var(--font-ui);
+  padding:13px 30px;border-radius:99px;font-size:15px;font-weight:600;letter-spacing:.04em;
+  color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-deep));
+  box-shadow:0 12px 26px rgba(80,130,95,.32),inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.05);box-shadow:0 16px 32px rgba(80,130,95,.36),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn.ghost{background:rgba(255,255,255,.6);color:var(--ink);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.chip{
+  appearance:none;cursor:pointer;font-family:var(--font-ui);font-size:13.5px;font-weight:600;
+  padding:10px 18px;border-radius:99px;color:var(--ink-soft);
+  background:var(--glass);border:1px solid var(--glass-border);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:var(--shadow-sm);transition:all .2s ease;
+}
+.chip:hover{transform:translateY(-1px);color:var(--ink)}
+.chip.active{background:linear-gradient(135deg,var(--accent),var(--accent-deep));color:#fff;border-color:transparent}
+.themes{display:flex;gap:9px;justify-content:center;margin-top:14px}
+.swatch{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(60,90,70,.22);transition:transform .2s ease;padding:0}
+.swatch:hover{transform:scale(1.14)}
+.swatch.active{outline:2px solid var(--accent);outline-offset:3px}
+.dpad{display:none;margin:20px auto 0;width:196px;grid-template-columns:repeat(3,60px);grid-template-rows:repeat(3,60px);gap:8px;justify-content:center}
+.dpad button{
+  border:1px solid var(--glass-border);border-radius:20px;cursor:pointer;font-size:21px;color:var(--ink-soft);
+  background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow-sm);
+  transition:all .15s ease;user-select:none;-webkit-user-select:none;touch-action:none;
+}
+.dpad button:active{background:var(--accent);color:#fff;transform:scale(.94)}
+.dpad .up{grid-area:1/2}.dpad .left{grid-area:2/1}.dpad .mid{grid-area:2/2;font-size:15px}.dpad .right{grid-area:2/3}.dpad .down{grid-area:3/2}
+@media(pointer:coarse){.dpad{display:grid}}
+.hint{text-align:center;color:var(--ink-faint);font-size:13px;margin-top:18px;line-height:1.8}
+kbd{font-family:var(--font-ui);font-size:11.5px;padding:2px 8px;border-radius:7px;background:rgba(255,255,255,.65);border:1px solid var(--glass-border);border-bottom-width:2px;color:var(--ink-soft)}
+.toast{
+  position:fixed;left:50%;top:26px;transform:translate(-50%,-16px);z-index:20;opacity:0;pointer-events:none;
+  padding:11px 22px;border-radius:99px;font-size:14px;font-weight:600;color:var(--ink);
+  background:var(--glass-strong);border:1px solid var(--glass-border);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);
+  transition:all .4s cubic-bezier(.2,.8,.25,1);white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+footer{text-align:center;color:var(--ink-faint);font-size:12.5px;margin-top:34px;letter-spacing:.06em}
+</style>
+</head>
+<body data-theme="garden">
+<canvas id="ambient"></canvas>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+<div class="toast" id="toast"></div>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">A Quiet Garden Game</div>
+    <h1>Ver<span class="thin">dant</span></h1>
+    <p class="tagline">在晨光花园里漫游 · 收集果实、花朵与星光</p>
+    <div class="rule">❦</div>
+  </header>
+
+  <div class="layout">
+    <!-- left: stats -->
+    <aside class="panel side" style="animation-delay:.12s">
+      <h3>花园记事</h3>
+      <div class="stat"><span class="k">分数 Score</span><span class="v" id="uiScore">0</span></div>
+      <div class="stat"><span class="k">最高 Best</span><span class="v" id="uiBest">0</span></div>
+      <div class="stat"><span class="k">长度 Length</span><span class="v" id="uiLen">3</span></div>
+      <div class="stat"><span class="k">等级 Level</span><span class="v"><span id="uiLevel">1</span><small> / 12</small></span></div>
+      <div class="meter"><i id="uiLevelBar"></i></div>
+      <div class="stat" style="margin-top:8px"><span class="k">速度 Speed</span><span class="v" id="uiSpeed">1.0×</span></div>
+      <div class="combo" id="uiComboBox">
+        <div class="n" id="uiCombo">×1</div>
+        <div class="t">连击 Combo</div>
+      </div>
+      <div id="uiEffects" style="margin-top:14px"></div>
+    </aside>
+
+    <!-- center: board -->
+    <main class="board-shell">
+      <div class="board-frame">
+        <canvas id="game" width="720" height="720" aria-label="贪吃蛇游戏画布"></canvas>
+
+        <div class="overlay" id="ovStart">
+          <div class="leaf">🌿</div>
+          <h2>晨光花园</h2>
+          <p>引导小蛇穿过花圃，品尝苹果与浆果，追逐短暂绽放的金梨与星光。等级越高，花园越茂盛，步伐也越轻快。</p>
+          <button class="btn" id="btnStart">开始漫游</button>
+          <p style="font-size:12.5px">方向键 / WASD 移动 · 空格暂停 · 手机滑动或点按方向键</p>
+        </div>
+
+        <div class="overlay hidden" id="ovPause">
+          <div class="leaf">🍃</div>
+          <h2>小憩片刻</h2>
+          <p>花园静候你的归来。</p>
+          <button class="btn" id="btnResume">继续漫游</button>
+          <button class="btn ghost" id="btnRestart2">重新开始</button>
+        </div>
+
+        <div class="overlay hidden" id="ovOver">
+          <div class="leaf">🌸</div>
+          <h2>花期暂歇</h2>
+          <div id="ovNewBest"></div>
+          <div class="big-score" id="ovScore">0</div>
+          <p id="ovSummary">本局成绩</p>
+          <button class="btn" id="btnAgain">再来一局</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="chip" id="btnPause">⏸ 暂停</button>
+        <button class="chip" id="btnRestart">↻ 重开</button>
+        <button class="chip active" id="btnSound">♪ 音效开</button>
+        <button class="chip" id="btnWalls">🧱 围墙开</button>
+      </div>
+      <div class="themes" id="themes" title="主题"></div>
+
+      <div class="dpad" aria-label="方向键">
+        <button class="up" data-dir="up">↑</button>
+        <button class="left" data-dir="left">←</button>
+        <button class="mid" id="dpadPause">⏸</button>
+        <button class="right" data-dir="right">→</button>
+        <button class="down" data-dir="down">↓</button>
+      </div>
+
+      <p class="hint"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>空格</kbd> 暂停 · <kbd>R</kbd> 重开 · <kbd>M</kbd> 静音</p>
+    </main>
+
+    <!-- right: legend -->
+    <aside class="panel side" style="animation-delay:.2s">
+      <h3>花圃图鉴</h3>
+      <ul class="legend">
+        <li><span class="ico">🍎</span><span><b>苹果</b> · 日常果实</span><span class="pts">+10</span></li>
+        <li><span class="ico">🫐</span><span><b>浆果</b> · 双倍成长</span><span class="pts">+20</span></li>
+        <li><span class="ico">🍐</span><span><b>金梨</b> · 限时绽放</span><span class="pts">+50</span></li>
+        <li><span class="ico">🌸</span><span><b>樱花</b> · 连击翻倍</span><span class="pts">+15</span></li>
+        <li><span class="ico">🌿</span><span><b>薄荷</b> · 身姿轻盈</span><span class="pts">−2 节</span></li>
+        <li><span class="ico">🍯</span><span><b>蜂蜜</b> · 时光放缓</span><span class="pts">6 秒</span></li>
+        <li><span class="ico">⭐</span><span><b>星光</b> · 无畏穿行</span><span class="pts">5 秒</span></li>
+        <li><span class="ico">🪨</span><span><b>园石</b> · 绕行避让</span><span class="pts">障碍</span></li>
+      </ul>
+      <h3 style="margin-top:22px">小贴士</h3>
+      <ul class="legend">
+        <li>连续进食可累积连击，倍率最高 ×8。</li>
+        <li>每收集 5 份果实升一级，园石随之增多。</li>
+        <li>金梨只停留数秒，值得绕路追逐。</li>
+      </ul>
+    </aside>
+  </div>
+  <footer>VERDANT · GROWN WITH PATIENCE · <span id="year"></span></footer>
+</div>
 <script>
-const cv=document.getElementById('c'),x=cv.getContext('2d'),N=20,S=20;let snake,dir,food,score,timer;
-function reset(){snake=[{x:10,y:10}];dir={x:1,y:0};score=0;document.getElementById('s').textContent=0;place();clearInterval(timer);timer=setInterval(tick,120)}
-function place(){food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}
-function tick(){const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.some(p=>p.x===h.x&&p.y===h.y)){clearInterval(timer);x.fillStyle='#fff';x.font='28px sans-serif';x.fillText('游戏结束',140,200);return}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score+=10;document.getElementById('s').textContent=score;place()}else snake.pop();draw()}
-function draw(){x.fillStyle='#1a1a1a';x.fillRect(0,0,400,400);x.fillStyle='#e53935';x.fillRect(food.x*S+2,food.y*S+2,S-4,S-4);snake.forEach((p,i)=>{x.fillStyle=i?'#66bb6a':'#2e7d32';x.fillRect(p.x*S+1,p.y*S+1,S-2,S-2)})}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if((k==='arrowup'||k==='w')&&dir.y!==1)dir={x:0,y:-1};if((k==='arrowdown'||k==='s')&&dir.y!==-1)dir={x:0,y:1};if((k==='arrowleft'||k==='a')&&dir.x!==1)dir={x:-1,y:0};if((k==='arrowright'||k==='d')&&dir.x!==-1)dir={x:1,y:0}});
-let tx,ty;cv.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY});cv.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>Math.abs(dy))dir={x:dx>0?1:-1,y:0};else dir={x:0,y:dy>0?1:-1}});
-reset();
-</script></body></html>
+"use strict";
+/* ============================================================
+   VERDANT engine
+   - fixed-timestep logic + interpolated smooth rendering
+   - soft particle system (petals, sparkles, bursts)
+   - WebAudio generative chimes, no external assets
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const canvas=$("game"), ctx=canvas.getContext("2d");
+const COLS=24, ROWS=24, CELL=canvas.width/COLS;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const randi=(a,b)=>Math.floor(rand(a,b+1));
+const choice=arr=>arr[Math.floor(Math.random()*arr.length)];
+const key=(x,y)=>x+","+y;
+const easeOut=t=>1-Math.pow(1-t,3);
+
+/* ---------- themes ---------- */
+const THEMES=[
+  {id:"garden",   name:"晨光花园", sw:"linear-gradient(135deg,#a8c9a9,#5f9468)"},
+  {id:"sakura",   name:"樱花小径", sw:"linear-gradient(135deg,#efc3cb,#d98a94)"},
+  {id:"mist",     name:"雾中湖畔", sw:"linear-gradient(135deg,#aecdd6,#6d9aa8)"},
+  {id:"dusk",     name:"金色黄昏", sw:"linear-gradient(135deg,#d9c08d,#b08d4f)"},
+  {id:"lavender", name:"薰衣草田", sw:"linear-gradient(135deg,#c2b4e2,#8e7cc0)"},
+];
+let theme=localStorage.getItem("verdant-theme")||"garden";
+function applyTheme(id){
+  theme=id; document.body.dataset.theme=id;
+  localStorage.setItem("verdant-theme",id);
+  document.querySelectorAll(".swatch").forEach(s=>s.classList.toggle("active",s.dataset.id===id));
+  readPalette();
+}
+THEMES.forEach(t=>{
+  const b=document.createElement("button");
+  b.className="swatch"; b.dataset.id=t.id; b.title=t.name; b.style.background=t.sw;
+  b.setAttribute("aria-label","主题 "+t.name);
+  b.onclick=()=>{applyTheme(t.id); toast("主题 · "+t.name); sfx.ui();};
+  $("themes").appendChild(b);
+});
+
+/* palette read from CSS vars so canvas follows theme */
+let PAL={};
+function readPalette(){
+  const cs=getComputedStyle(document.body);
+  const g=n=>cs.getPropertyValue(n).trim();
+  PAL={board1:g("--board1"),board2:g("--board2"),grid:g("--grid"),
+       snake1:g("--snake1"),snake2:g("--snake2"),head:g("--snake-head"),
+       accent:g("--accent"),accentDeep:g("--accent-deep"),ink:g("--ink")};
+}
+
+/* ---------- audio: soft generative chimes ---------- */
+const sfx={
+  ctx:null, enabled:localStorage.getItem("verdant-sound")!=="off", master:null,
+  ensure(){
+    if(!this.ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return false;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain(); this.master.gain.value=.5;
+      const comp=this.ctx.createDynamicsCompressor();
+      this.master.connect(comp); comp.connect(this.ctx.destination);
+    }
+    if(this.ctx.state==="suspended") this.ctx.resume();
+    return true;
+  },
+  tone(freq,{type="sine",dur=.35,vol=.22,delay=0,slide=null}={}){
+    if(!this.enabled||!this.ensure()) return;
+    const t=this.ctx.currentTime+delay;
+    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+.015);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t+dur+.05);
+  },
+  /* pentatonic scale — every bite sounds musical */
+  scale:[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51],
+  eat(combo){ const n=this.scale[clamp(combo-1,0,this.scale.length-1)];
+    this.tone(n,{dur:.4,vol:.2}); this.tone(n*2,{dur:.25,vol:.06,delay:.02}); },
+  special(){ [659.25,783.99,987.77,1318.51].forEach((f,i)=>this.tone(f,{dur:.5,vol:.14,delay:i*.07})); },
+  golden(){ [880,1108.73,1318.51,1760].forEach((f,i)=>this.tone(f,{type:"triangle",dur:.6,vol:.16,delay:i*.06})); },
+  level(){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>this.tone(f,{type:"triangle",dur:.55,vol:.15,delay:i*.09})); },
+  over(){ [659.25,587.33,523.25,392].forEach((f,i)=>this.tone(f,{dur:.7,vol:.16,delay:i*.16})); },
+  ui(){ this.tone(783.99,{dur:.18,vol:.08}); },
+  turn(){ this.tone(440,{dur:.06,vol:.015}); },
+};
+function syncSoundBtn(){
+  $("btnSound").textContent=sfx.enabled?"♪ 音效开":"♪ 音效关";
+  $("btnSound").classList.toggle("active",sfx.enabled);
+}
+
+/* ---------- food definitions ---------- */
+const FOODS={
+  apple :{emoji:"🍎",name:"苹果",score:10,grow:1,weight:52,color:"#d96a6a"},
+  berry :{emoji:"🫐",name:"浆果",score:20,grow:2,weight:18,color:"#8e6bb8"},
+  blossom:{emoji:"🌸",name:"樱花",score:15,grow:1,weight:12,color:"#e5a3b4"},
+  mint  :{emoji:"🌿",name:"薄荷",score:10,grow:-2,weight:7,color:"#6fae7e"},
+  honey :{emoji:"🍯",name:"蜂蜜",score:15,grow:1,weight:6,color:"#d9a84e"},
+  star  :{emoji:"⭐",name:"星光",score:25,grow:1,weight:5,color:"#e3c26a"},
+  golden:{emoji:"🍐",name:"金梨",score:50,grow:2,weight:0,color:"#c9a35c",timed:7000},
+};
+function pickFoodType(){
+  let total=0; for(const k in FOODS) total+=FOODS[k].weight;
+  let r=Math.random()*total;
+  for(const k in FOODS){ r-=FOODS[k].weight; if(r<=0) return k; }
+  return "apple";
+}
+
+/* ---------- game state ---------- */
+const S={
+  mode:"start",            // start | playing | paused | over
+  snake:[], prevSnake:[], dir:{x:1,y:0}, queue:[],
+  foods:[], stones:new Set(), particles:[], floaters:[],
+  score:0, best:+(localStorage.getItem("verdant-best")||0),
+  level:1, eaten:0, combo:1, comboTimer:0, lastEatAt:0,
+  tickMs:165, acc:0, lastTs:0, shake:0, flash:0,
+  slowUntil:0, starUntil:0, walls:true, goldenAt:0,
+  stats:{apples:0,specials:0,maxCombo:1,time:0},
+};
+const BASE_TICK=165, MIN_TICK=72;
+function levelTick(){ return Math.max(MIN_TICK, BASE_TICK-(S.level-1)*9); }
+function currentTick(now){
+  let t=levelTick();
+  if(now<S.slowUntil) t*=1.55;              // honey: time slows
+  return t;
+}
+function occupied(x,y,ignoreTail){
+  const body=ignoreTail?S.snake.slice(0,-1):S.snake;
+  if(body.some(p=>p.x===x&&p.y===y)) return true;
+  if(S.stones.has(key(x,y))) return true;
+  if(S.foods.some(f=>f.x===x&&f.y===y)) return true;
+  return false;
+}
+function freeCell(){
+  for(let i=0;i<600;i++){
+    const x=randi(0,COLS-1), y=randi(0,ROWS-1);
+    const head=S.snake[0];
+    if(head && Math.abs(head.x-x)+Math.abs(head.y-y)<3) continue;
+    if(!occupied(x,y)) return {x,y};
+  }
+  return null;
+}
+function spawnFood(type){
+  const c=freeCell(); if(!c) return;
+  const t=type||pickFoodType();
+  S.foods.push({x:c.x,y:c.y,type:t,born:performance.now(),
+                expires:FOODS[t].timed?performance.now()+FOODS[t].timed:0,
+                phase:rand(0,Math.PI*2)});
+}
+function layoutStones(){
+  S.stones.clear();
+  const count=Math.min(2+(S.level-1)*2,22);
+  let guard=0;
+  while(S.stones.size<count&&guard++<800){
+    const x=randi(1,COLS-2), y=randi(1,ROWS-2);
+    const head=S.snake[0];
+    if(head&&Math.abs(head.x-x)+Math.abs(head.y-y)<5) continue;
+    if(S.snake.some(p=>p.x===x&&p.y===y)) continue;
+    if(S.foods.some(f=>f.x===x&&f.y===y)) continue;
+    S.stones.add(key(x,y));
+  }
+}
+function reset(){
+  const cx=Math.floor(COLS/2), cy=Math.floor(ROWS/2);
+  S.snake=[{x:cx,y:cy},{x:cx-1,y:cy},{x:cx-2,y:cy}];
+  S.prevSnake=S.snake.map(p=>({...p}));
+  S.dir={x:1,y:0}; S.queue=[]; S.foods=[]; S.particles=[]; S.floaters=[];
+  S.score=0; S.level=1; S.eaten=0; S.combo=1; S.comboTimer=0;
+  S.acc=0; S.shake=0; S.flash=0; S.slowUntil=0; S.starUntil=0;
+  S.stats={apples:0,specials:0,maxCombo:1,time:0};
+  S.goldenAt=performance.now()+rand(9000,15000);
+  layoutStones();
+  spawnFood("apple"); spawnFood(); spawnFood();
+  syncUI();
+}
+function setMode(m){
+  S.mode=m;
+  $("ovStart").classList.toggle("hidden",m!=="start");
+  $("ovPause").classList.toggle("hidden",m!=="paused");
+  $("ovOver").classList.toggle("hidden",m!=="over");
+  $("btnPause").textContent=m==="paused"?"▶ 继续":"⏸ 暂停";
+}
+function startGame(){ reset(); setMode("playing"); sfx.ensure(); sfx.special(); }
+function togglePause(){
+  if(S.mode==="playing"){ setMode("paused"); sfx.ui(); }
+  else if(S.mode==="paused"){ setMode("playing"); sfx.ui(); }
+}
+</script>
+<script>
+"use strict";
+/* ---------- core step ---------- */
+function queueDir(x,y){
+  const last=S.queue.length?S.queue[S.queue.length-1]:S.dir;
+  if(last.x===-x&&last.y===-y) return;          // no reversing
+  if(last.x===x&&last.y===y) return;
+  if(S.queue.length<3){ S.queue.push({x,y}); sfx.turn(); }
+}
+function burst(cx,cy,color,n=18,spread=2.6){
+  for(let i=0;i<n;i++){
+    const a=rand(0,Math.PI*2), v=rand(.4,spread);
+    S.particles.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-rand(.2,.9),
+      life:1,decay:rand(.008,.02),size:rand(2,5.5),color,
+      shape:choice(["petal","circle","spark"]),rot:rand(0,6.28),vr:rand(-.12,.12)});
+  }
+}
+function floater(cx,cy,text,color){
+  S.floaters.push({x:cx,y:cy,text,color,life:1});
+}
+function eatFood(food,now){
+  const def=FOODS[food.type];
+  const since=now-S.lastEatAt;
+  if(S.lastEatAt && since<4200) S.combo=Math.min(8,S.combo+ (food.type==="blossom"?2:1));
+  else S.combo=food.type==="blossom"?2:1;
+  S.lastEatAt=now; S.comboTimer=4200;
+  S.stats.maxCombo=Math.max(S.stats.maxCombo,S.combo);
+  const gained=def.score*S.combo;
+  S.score+=gained; S.eaten++;
+  if(food.type==="apple") S.stats.apples++; else S.stats.specials++;
+
+  const cx=(food.x+.5)*CELL, cy=(food.y+.5)*CELL;
+  burst(cx,cy,def.color,food.type==="golden"?42:22,food.type==="golden"?3.6:2.6);
+  floater(cx,cy-8,"+"+gained+(S.combo>1?"  ×"+S.combo:""),def.color);
+  S.flash=Math.min(1,S.flash+.35);
+
+  if(food.type==="golden"){ sfx.golden(); toast("🍐 金梨入怀 · +"+gained); }
+  else if(food.type==="honey"){ S.slowUntil=now+6000; sfx.special(); toast("🍯 蜂蜜 · 时光放缓 6 秒"); }
+  else if(food.type==="star"){ S.starUntil=now+5000; sfx.special(); toast("⭐ 星光护体 · 无畏穿行 5 秒"); }
+  else if(food.type==="mint"){ sfx.special(); toast("🌿 薄荷 · 身姿轻盈"); }
+  else if(food.type==="blossom"){ sfx.special(); }
+  else sfx.eat(S.combo);
+
+  /* growth / shrink */
+  if(def.grow>0){ for(let i=0;i<def.grow;i++) S.snake.push({...S.snake[S.snake.length-1]}); }
+  else if(def.grow<0){ for(let i=0;i<-def.grow && S.snake.length>3;i++) S.snake.pop(); }
+
+  /* level up every 5 foods */
+  const newLevel=Math.min(12,1+Math.floor(S.eaten/5));
+  if(newLevel>S.level){
+    S.level=newLevel; layoutStones(); sfx.level();
+    toast("🌱 升至等级 "+S.level+" · 花园更茂盛了");
+    burst(canvas.width/2,canvas.height/2,PAL.accent,60,4.2);
+    if(S.foods.length<4) spawnFood();
+  }
+  syncUI();
+}
+function gameOver(){
+  setMode("over"); sfx.over(); S.shake=14;
+  const head=S.snake[0];
+  burst((head.x+.5)*CELL,(head.y+.5)*CELL,PAL.snake1,70,4.5);
+  const isBest=S.score>S.best;
+  if(isBest){ S.best=S.score; localStorage.setItem("verdant-best",String(S.best)); }
+  $("ovScore").textContent=S.score;
+  $("ovNewBest").innerHTML=isBest&&S.score>0?'<span class="new-best">✦ 新纪录 New Best</span>':"";
+  const mins=Math.floor(S.stats.time/60), secs=Math.floor(S.stats.time%60);
+  $("ovSummary").textContent=
+    "等级 "+S.level+" · 长度 "+S.snake.length+" · 最高连击 ×"+S.stats.maxCombo+
+    " · 漫游 "+mins+" 分 "+secs+" 秒 · 历史最佳 "+S.best;
+  syncUI();
+}
+function step(now){
+  if(S.queue.length) S.dir=S.queue.shift();
+  S.prevSnake=S.snake.map(p=>({...p}));
+  let nx=S.snake[0].x+S.dir.x, ny=S.snake[0].y+S.dir.y;
+  const starred=now<S.starUntil;
+
+  if(S.walls && !starred){
+    if(nx<0||ny<0||nx>=COLS||ny>=ROWS) return gameOver();
+  }else{
+    nx=(nx+COLS)%COLS; ny=(ny+ROWS)%ROWS;
+  }
+  if(S.stones.has(key(nx,ny)) && !starred) return gameOver();
+  const willEat=S.foods.find(f=>f.x===nx&&f.y===ny);
+  const bodyToCheck=willEat?S.snake:S.snake.slice(0,-1);
+  if(bodyToCheck.some(p=>p.x===nx&&p.y===ny) && !starred) return gameOver();
+
+  S.snake.unshift({x:nx,y:ny});
+  if(willEat){
+    S.foods=S.foods.filter(f=>f!==willEat);
+    eatFood(willEat,now);
+    /* keep 3 foods on the board (golden is extra) */
+    while(S.foods.filter(f=>f.type!=="golden").length<3) spawnFood();
+  }else{
+    S.snake.pop();
+  }
+  /* gentle trail sparkles while starred */
+  if(starred && Math.random()<.7){
+    S.particles.push({x:(nx+.5)*CELL+rand(-8,8),y:(ny+.5)*CELL+rand(-8,8),
+      vx:rand(-.3,.3),vy:rand(-.6,-.1),life:1,decay:.03,size:rand(1.5,3.5),
+      color:"#e3c26a",shape:"spark",rot:0,vr:0});
+  }
+}
+</script>
+<script>
+"use strict";
+/* ---------- rendering ---------- */
+function roundRectPath(c,x,y,w,h,r){
+  c.beginPath();
+  c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+function drawBoard(now){
+  const g=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  g.addColorStop(0,PAL.board1); g.addColorStop(1,PAL.board2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  /* checker meadow */
+  ctx.fillStyle=PAL.grid;
+  for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++)
+    if((x+y)%2===0) ctx.fillRect(x*CELL,y*CELL,CELL,CELL);
+
+  /* scattered tiny flowers, deterministic per cell */
+  for(let x=0;x<COLS;x++)for(let y=0;y<ROWS;y++){
+    const h=Math.sin(x*127.1+y*311.7)*43758.5453;
+    const r=h-Math.floor(h);
+    if(r>.93){
+      const cx=x*CELL+CELL*(.25+r*.5), cy=y*CELL+CELL*.7;
+      ctx.globalAlpha=.35; ctx.fillStyle=r>.965?"#e5a3b4":"#ffffff";
+      for(let p=0;p<5;p++){
+        const a=p/5*Math.PI*2+now/4000;
+        ctx.beginPath();
+        ctx.ellipse(cx+Math.cos(a)*3,cy+Math.sin(a)*3,2.6,1.7,a,0,6.29);
+        ctx.fill();
+      }
+      ctx.fillStyle="#e3c26a"; ctx.beginPath(); ctx.arc(cx,cy,1.6,0,6.29); ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
+  /* soft vignette */
+  const v=ctx.createRadialGradient(360,360,240,360,360,540);
+  v.addColorStop(0,"rgba(255,255,255,0)"); v.addColorStop(1,"rgba(70,100,80,.10)");
+  ctx.fillStyle=v; ctx.fillRect(0,0,canvas.width,canvas.height);
+  if(S.flash>0){ ctx.fillStyle="rgba(255,250,230,"+(S.flash*.18)+")"; ctx.fillRect(0,0,720,720); }
+}
+function drawStones(now){
+  S.stones.forEach(k=>{
+    const [x,y]=k.split(",").map(Number);
+    const cx=(x+.5)*CELL, cy=(y+.5)*CELL;
+    ctx.save(); ctx.translate(cx,cy);
+    ctx.fillStyle="rgba(90,105,95,.20)";
+    ctx.beginPath(); ctx.ellipse(1,7,11,4.5,0,0,6.29); ctx.fill();
+    const g=ctx.createLinearGradient(-10,-12,10,12);
+    g.addColorStop(0,"#c3cdc2"); g.addColorStop(.55,"#9db0a0"); g.addColorStop(1,"#7e9484");
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(-11,7); ctx.quadraticCurveTo(-12,-6,-4,-10);
+    ctx.quadraticCurveTo(4,-14,10,-6); ctx.quadraticCurveTo(13,3,9,8);
+    ctx.quadraticCurveTo(0,12,-11,7); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.35)";
+    ctx.beginPath(); ctx.ellipse(-3,-6,5,2.6,-.5,0,6.29); ctx.fill();
+    /* moss */
+    ctx.fillStyle="rgba(110,160,115,.55)";
+    ctx.beginPath(); ctx.ellipse(4,5,5,2.4,.3,0,6.29); ctx.fill();
+    ctx.restore();
+  });
+}
+function drawFoods(now){
+  for(const f of S.foods){
+    const def=FOODS[f.type];
+    const bob=Math.sin(now/480+f.phase)*2.2;
+    const cx=(f.x+.5)*CELL, cy=(f.y+.5)*CELL+bob;
+    const age=now-f.born, pop=easeOut(clamp(age/320,0,1));
+    let alpha=1;
+    if(f.expires){
+      const left=f.expires-now;
+      if(left<1800) alpha=.35+.65*Math.abs(Math.sin(now/160));
+      /* countdown ring */
+      ctx.save(); ctx.globalAlpha=.8;
+      ctx.strokeStyle=def.color; ctx.lineWidth=2.5; ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.arc(cx,cy,15,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(left/FOODS.golden.timed,0,1));
+      ctx.stroke(); ctx.restore();
+    }
+    /* soft halo + shadow */
+    const halo=ctx.createRadialGradient(cx,cy,2,cx,cy,20);
+    halo.addColorStop(0,def.color+"55"); halo.addColorStop(1,def.color+"00");
+    ctx.fillStyle=halo; ctx.beginPath(); ctx.arc(cx,cy,20,0,6.29); ctx.fill();
+    ctx.fillStyle="rgba(80,105,85,.18)";
+    ctx.beginPath(); ctx.ellipse(cx,cy+13-bob*.4,9,3.2,0,0,6.29); ctx.fill();
+
+    ctx.save(); ctx.globalAlpha=alpha;
+    ctx.translate(cx,cy); ctx.scale(pop,pop);
+    ctx.font="21px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(def.emoji,0,1);
+    ctx.restore();
+  }
+}
+function lerpCell(a,b,t){
+  /* handle wrap-around jumps gracefully */
+  let dx=b.x-a.x, dy=b.y-a.y;
+  if(Math.abs(dx)>1||Math.abs(dy)>1) return {x:b.x,y:b.y};
+  return {x:a.x+dx*t, y:a.y+dy*t};
+}
+function drawSnake(now,alpha){
+  const pts=S.snake.map((p,i)=>{
+    const prev=S.prevSnake[Math.min(i,S.prevSnake.length-1)]||p;
+    const c=lerpCell(prev,p,alpha);
+    return {x:(c.x+.5)*CELL, y:(c.y+.5)*CELL};
+  });
+  if(pts.length<2) return;
+  const starred=now<S.starUntil;
+
+  /* ground shadow */
+  ctx.save(); ctx.translate(2,6); ctx.globalAlpha=.16;
+  traceBody(pts,CELL*.78,"#46624e"); ctx.restore();
+
+  /* body: tapered, gradient along length */
+  for(let i=pts.length-1;i>0;i--){
+    const t=i/(pts.length-1||1);
+    const w=CELL*(.86-.42*t);
+    const g=ctx.createLinearGradient(pts[i].x,pts[i].y,pts[i-1].x,pts[i-1].y);
+    g.addColorStop(0,mix(PAL.snake1,PAL.snake2,t));
+    g.addColorStop(1,mix(PAL.snake1,PAL.snake2,Math.max(0,t-.12)));
+    ctx.strokeStyle=starred?"#d9b96e":g;
+    ctx.lineWidth=w; ctx.lineCap="round"; ctx.lineJoin="round";
+    ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[i-1].x,pts[i-1].y); ctx.stroke();
+    /* scale sheen */
+    if(i%2===0){
+      ctx.fillStyle="rgba(255,255,255,.20)";
+      ctx.beginPath(); ctx.arc(pts[i].x-w*.16,pts[i].y-w*.2,w*.16,0,6.29); ctx.fill();
+    }
+  }
+  /* head */
+  const h=pts[0], d=S.dir;
+  const hg=ctx.createRadialGradient(h.x-4,h.y-5,2,h.x,h.y,CELL*.62);
+  hg.addColorStop(0,mix(PAL.snake1,"#ffffff",.35));
+  hg.addColorStop(1,starred?"#c9a35c":PAL.head);
+  ctx.fillStyle=hg;
+  ctx.beginPath(); ctx.arc(h.x,h.y,CELL*.52,0,6.29); ctx.fill();
+  /* leaf sprout on head */
+  ctx.save(); ctx.translate(h.x,h.y-CELL*.5); ctx.rotate(Math.sin(now/300)*.18);
+  ctx.fillStyle="#7fb98a";
+  ctx.beginPath(); ctx.ellipse(-4,-4,6,3,-.7,0,6.29); ctx.fill();
+  ctx.fillStyle="#5f9468";
+  ctx.beginPath(); ctx.ellipse(4,-5,6,3,.7,0,6.29); ctx.fill();
+  ctx.restore();
+  /* eyes */
+  const ex=d.x*CELL*.16, ey=d.y*CELL*.16, px=-d.y*CELL*.2, py=d.x*CELL*.2;
+  for(const s of[-1,1]){
+    const exx=h.x+ex+px*s, eyy=h.y+ey+py*s;
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(exx,eyy,4.6,0,6.29); ctx.fill();
+    ctx.fillStyle="#2c3a30"; ctx.beginPath();
+    ctx.arc(exx+d.x*1.6,eyy+d.y*1.6,2.5,0,6.29); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath();
+    ctx.arc(exx+d.x*1.6+1,eyy+d.y*1.6-1,.9,0,6.29); ctx.fill();
+  }
+  /* blush */
+  ctx.fillStyle="rgba(233,160,170,.5)";
+  for(const s of[-1,1]){
+    ctx.beginPath();
+    ctx.ellipse(h.x+px*1.55*s-d.x*2,h.y+py*1.55*s-d.y*2,3.6,2.2,0,0,6.29); ctx.fill();
+  }
+  /* tongue flick */
+  if(Math.sin(now/420)>.86){
+    ctx.strokeStyle="#d98a94"; ctx.lineWidth=2; ctx.lineCap="round";
+    const tx=h.x+d.x*CELL*.55, ty=h.y+d.y*CELL*.55;
+    ctx.beginPath(); ctx.moveTo(tx,ty);
+    ctx.lineTo(tx+d.x*7-d.y*3,ty+d.y*7+d.x*3);
+    ctx.moveTo(tx,ty); ctx.lineTo(tx+d.x*7+d.y*3,ty+d.y*7-d.x*3);
+    ctx.stroke();
+  }
+}
+function traceBody(pts,w,color){
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
+  ctx.stroke();
+}
+function hexRGB(h){ h=h.replace("#",""); if(h.length===3)h=h.split("").map(c=>c+c).join("");
+  return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function mix(a,b,t){
+  try{ const A=hexRGB(a),B=hexRGB(b);
+    return "rgb("+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(",")+")";
+  }catch(e){ return a; }
+}
+function drawParticles(dt){
+  S.particles=S.particles.filter(p=>p.life>0);
+  for(const p of S.particles){
+    p.x+=p.vx; p.y+=p.vy; p.vy+=.018; p.vx*=.985; p.vy*=.99;
+    p.life-=p.decay; p.rot+=p.vr;
+    ctx.save(); ctx.globalAlpha=clamp(p.life,0,1)*.9;
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle=p.color;
+    if(p.shape==="petal"){ ctx.beginPath(); ctx.ellipse(0,0,p.size,p.size*.55,0,0,6.29); ctx.fill(); }
+    else if(p.shape==="spark"){
+      ctx.beginPath();
+      ctx.moveTo(0,-p.size*1.6); ctx.quadraticCurveTo(0,0,p.size*1.6,0);
+      ctx.quadraticCurveTo(0,0,0,p.size*1.6); ctx.quadraticCurveTo(0,0,-p.size*1.6,0);
+      ctx.quadraticCurveTo(0,0,0,-p.size*1.6); ctx.fill();
+    }else{ ctx.beginPath(); ctx.arc(0,0,p.size*.6,0,6.29); ctx.fill(); }
+    ctx.restore();
+  }
+  S.floaters=S.floaters.filter(f=>f.life>0);
+  for(const f of S.floaters){
+    f.y-=.85; f.life-=.016;
+    ctx.save(); ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.font="700 19px "+getComputedStyle(document.body).getPropertyValue("--font-display");
+    ctx.textAlign="center"; ctx.fillStyle=f.color;
+    ctx.shadowColor="rgba(255,255,255,.9)"; ctx.shadowBlur=6;
+    ctx.fillText(f.text,f.x,f.y); ctx.restore();
+  }
+}
+function render(now,alpha){
+  ctx.save();
+  if(S.shake>0){
+    ctx.translate(rand(-S.shake,S.shake)*.5,rand(-S.shake,S.shake)*.5);
+    S.shake*=.86; if(S.shake<.4)S.shake=0;
+  }
+  drawBoard(now); drawStones(now); drawFoods(now);
+  if(S.snake.length) drawSnake(now,S.mode==="playing"?alpha:1);
+  drawParticles();
+  ctx.restore();
+  S.flash*=.92;
+}
+</script>
+<script>
+"use strict";
+/* ---------- ambient falling petals (background) ---------- */
+const amb=$("ambient"), actx=amb.getContext("2d");
+let petals=[];
+function sizeAmbient(){
+  amb.width=innerWidth; amb.height=innerHeight;
+  const n=Math.min(46,Math.floor(innerWidth/30));
+  petals=Array.from({length:n},()=>({
+    x:rand(0,amb.width), y:rand(-amb.height,amb.height),
+    s:rand(4,10), vy:rand(.25,.75), sway:rand(0,6.28), swayV:rand(.004,.012),
+    rot:rand(0,6.28), vr:rand(-.01,.01),
+    color:choice(["rgba(232,167,176,.5)","rgba(168,201,169,.5)","rgba(255,255,255,.65)","rgba(242,221,174,.5)"])
+  }));
+}
+addEventListener("resize",sizeAmbient); sizeAmbient();
+function drawAmbient(now){
+  actx.clearRect(0,0,amb.width,amb.height);
+  for(const p of petals){
+    p.y+=p.vy; p.sway+=p.swayV; p.rot+=p.vr;
+    const x=p.x+Math.sin(p.sway)*26;
+    if(p.y>amb.height+20){ p.y=-20; p.x=rand(0,amb.width); }
+    actx.save(); actx.translate(x,p.y); actx.rotate(p.rot);
+    actx.fillStyle=p.color;
+    actx.beginPath(); actx.ellipse(0,0,p.s,p.s*.55,0,0,6.29); actx.fill();
+    actx.restore();
+  }
+}
+
+/* ---------- UI sync ---------- */
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove("show"),2400);
+}
+function syncUI(){
+  $("uiScore").textContent=S.score;
+  $("uiBest").textContent=Math.max(S.best,S.score);
+  $("uiLen").textContent=S.snake.length;
+  $("uiLevel").textContent=S.level;
+  $("uiLevelBar").style.width=((S.eaten%5)/5*100)+"%";
+  $("uiSpeed").textContent=(BASE_TICK/levelTick()).toFixed(1)+"×";
+  $("uiCombo").textContent="×"+S.combo;
+  $("uiComboBox").classList.toggle("on",S.combo>1);
+}
+function syncEffects(now){
+  const items=[];
+  if(now<S.slowUntil) items.push(["🍯 蜂蜜 · 时光放缓","#d9a84e",((S.slowUntil-now)/1000).toFixed(1)+"s"]);
+  if(now<S.starUntil) items.push(["⭐ 星光 · 无畏穿行","#e3c26a",((S.starUntil-now)/1000).toFixed(1)+"s"]);
+  if(S.combo>1) items.push(["🔥 连击 ×"+S.combo,"#d98a94",(S.comboTimer/1000).toFixed(1)+"s"]);
+  const html=items.map(i=>
+    '<div class="effect"><span class="dot" style="background:'+i[1]+'"></span>'+i[0]+
+    '<span class="left">'+i[2]+'</span></div>').join("");
+  if(syncEffects._last!==html){ $("uiEffects").innerHTML=html; syncEffects._last=html; }
+}
+
+/* ---------- main loop ---------- */
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!S.lastTs) S.lastTs=ts;
+  const dt=Math.min(100,ts-S.lastTs); S.lastTs=ts;
+  drawAmbient(ts);
+
+  if(S.mode==="playing"){
+    S.stats.time+=dt/1000;
+    S.acc+=dt;
+    const tick=currentTick(ts);
+    let guard=0;
+    while(S.acc>=tick && S.mode==="playing" && guard++<5){
+      S.acc-=tick; step(ts);
+    }
+    if(guard>=5) S.acc=0;
+    /* combo decay */
+    if(S.combo>1){
+      S.comboTimer-=dt;
+      if(S.comboTimer<=0){ S.combo=1; syncUI(); }
+    }
+    /* golden pear schedule + expiry */
+    if(ts>=S.goldenAt && !S.foods.some(f=>f.type==="golden")){
+      spawnFood("golden"); toast("🍐 金梨绽放 · 限时出现");
+      S.goldenAt=ts+rand(16000,26000);
+    }
+    const before=S.foods.length;
+    S.foods=S.foods.filter(f=>!f.expires||ts<f.expires);
+    if(S.foods.length<before) toast("🍐 金梨悄然凋谢");
+    syncEffects(ts);
+    render(ts,clamp(S.acc/tick,0,1));
+  }else{
+    /* idle animation behind overlays */
+    if(S.mode==="start" && Math.random()<.06){
+      const x=rand(60,660), y=rand(60,660);
+      burst(x,y,choice(["#a8c9a9","#e5a3b4","#e3c26a"]),8,1.4);
+    }
+    render(ts,1);
+  }
+}
+
+/* ---------- input ---------- */
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function pressDir(name){
+  const d=DIRS[name]; if(!d) return;
+  if(S.mode==="start"||S.mode==="over"){ startGame(); }
+  if(S.mode==="paused") setMode("playing");
+  queueDir(d[0],d[1]);
+}
+addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  const map={arrowup:"up",w:"up",arrowdown:"down",s:"down",
+             arrowleft:"left",a:"left",arrowright:"right",d:"right"};
+  if(map[k]){ e.preventDefault(); pressDir(map[k]); }
+  else if(k===" "||k==="p"){ e.preventDefault();
+    if(S.mode==="start"||S.mode==="over") startGame(); else togglePause(); }
+  else if(k==="r"){ startGame(); }
+  else if(k==="m"){ toggleSound(); }
+  else if(k==="enter"&&(S.mode==="start"||S.mode==="over")) startGame();
+});
+/* touch swipe on board */
+let touchStart=null;
+canvas.addEventListener("touchstart",e=>{
+  const t=e.touches[0]; touchStart={x:t.clientX,y:t.clientY,time:Date.now()};
+},{passive:true});
+canvas.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+canvas.addEventListener("touchend",e=>{
+  if(!touchStart) return;
+  const t=e.changedTouches[0];
+  const dx=t.clientX-touchStart.x, dy=t.clientY-touchStart.y;
+  touchStart=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24){
+    if(S.mode==="playing") togglePause();
+    return;
+  }
+  pressDir(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));
+},{passive:true});
+canvas.addEventListener("click",()=>{
+  if(S.mode==="paused") setMode("playing");
+});
+/* on-screen d-pad (pointer events = no tap delay, supports hold-repeat) */
+document.querySelectorAll(".dpad button[data-dir]").forEach(btn=>{
+  let repeat=null;
+  const fire=()=>pressDir(btn.dataset.dir);
+  btn.addEventListener("pointerdown",e=>{ e.preventDefault(); fire();
+    repeat=setInterval(fire,180); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>
+    btn.addEventListener(ev,()=>clearInterval(repeat)));
+});
+$("dpadPause").addEventListener("click",()=>{
+  if(S.mode==="start"||S.mode==="over") startGame(); else togglePause();
+});
+
+/* ---------- buttons ---------- */
+function toggleSound(){
+  sfx.enabled=!sfx.enabled;
+  localStorage.setItem("verdant-sound",sfx.enabled?"on":"off");
+  syncSoundBtn(); if(sfx.enabled) sfx.ui();
+  toast(sfx.enabled?"♪ 音效已开启":"♪ 音效已关闭");
+}
+$("btnStart").onclick=startGame;
+$("btnAgain").onclick=startGame;
+$("btnResume").onclick=()=>setMode("playing");
+$("btnRestart").onclick=startGame;
+$("btnRestart2").onclick=startGame;
+$("btnPause").onclick=()=>{ if(S.mode==="start"||S.mode==="over") startGame(); else togglePause(); };
+$("btnSound").onclick=toggleSound;
+$("btnWalls").onclick=()=>{
+  S.walls=!S.walls;
+  $("btnWalls").textContent=S.walls?"🧱 围墙开":"🌀 穿墙开";
+  $("btnWalls").classList.toggle("active",!S.walls);
+  toast(S.walls?"🧱 围墙模式 · 撞墙结束":"🌀 穿墙模式 · 自由穿行");
+  sfx.ui();
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&S.mode==="playing") setMode("paused");
+});
+
+/* ---------- boot ---------- */
+$("year").textContent=new Date().getFullYear();
+applyTheme(THEMES.some(t=>t.id===theme)?theme:"garden");
+syncSoundBtn();
+reset(); setMode("start"); syncUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
